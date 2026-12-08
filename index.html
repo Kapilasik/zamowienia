@@ -100,7 +100,7 @@ function stk(n,delta){var b={};b[n]={".sv":{"increment":delta}};api("/stock","PA
 function stkSet(n,v){if(v===null)api("/stock/"+encodeURIComponent(n),"DELETE").then(poll).catch(function(){});else{var b={};b[n]=v;api("/stock","PATCH",b).then(poll).catch(function(){});}}
 function poll(){
  if(!base||!role)return;
- api("").then(function(d){
+ api("/").then(function(d){
   d=d||{};dbState="ok";stock=d.stock||{};
   var ob=d.orders||{},list=Object.keys(ob).map(function(k){return Object.assign({id:k},ob[k])});
   var kt=d.kitchen||{};crew=Object.keys(kt).map(function(k){return kt[k]}).filter(function(x){return x&&Date.now()-x.seen<20000}).map(function(x){return x.name}).sort();
