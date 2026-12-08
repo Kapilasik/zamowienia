@@ -62,14 +62,14 @@ input.u{margin-top:10px}
 <main id="app"></main>
 <script>
 var MENU=["Zapiekanka","Hot dog","Kawa biała","Kawa czarna"],SAUCED=["Zapiekanka","Hot dog"],SAUCES=["Ketchup","Czosnek","Majonez","Piri piri","Bazylia","1000 wysp","Musztarda"];
-var role=null,cart=[],pick=null,note="",orders=[],stock={},crew=[],base="",dbState="loading",known=null,actx=null,showDone=false,last="",editUrl=false,pollS="",kname=lsGet("kname")||"",dev=lsGet("dev");
+var role=null,cart=[],pick=null,note="",orders=[],stock={},crew=[],base="",dbState="loading",known=null,actx=null,showDone=false,last="",editUrl=false,pollS="",errMsg="",kname=lsGet("kname")||"",dev=lsGet("dev");
 function h(t,a){var e=document.createElement(t);a=a||{};for(var k in a){if(k==="on")for(var ev in a.on)e.addEventListener(ev,a.on[ev]);else if(k==="cls")e.className=a[k];else e.setAttribute(k,a[k]);}
  for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null||c===false)continue;e.appendChild(typeof c==="object"?c:document.createTextNode(String(c)));}return e;}
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 if(!dev){dev=Math.random().toString(36).slice(2,10);lsSet("dev",dev);}
-role=lsGet("role");base=lsGet("dburl")||"";
-function api(path,method,body){return fetch(base+path+".json",{method:method||"GET",body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)throw new Error("http");return r.json();});}
+role=lsGet("role");base=lsGet("dburl")||"";if(base){try{base=new URL(base).origin;}catch(e){base="";}}
+function api(path,method,body){return fetch(base+path+".json",{method:method||"GET",body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();});}
 function beep(){try{if(!actx)return;var o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=880;g.gain.setValueAtTime(.25,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.6);o.start();o.stop(actx.currentTime+.6);if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){}}
 function unlock(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();}catch(e){}}
 function pickRole(r){
@@ -108,16 +108,16 @@ function poll(){
   if(known===null){known={};list.forEach(function(o){known[o.id]=1;});}
   else{var fresh=false;list.forEach(function(o){if(!known[o.id]){known[o.id]=1;if(o.status==="new")fresh=true;}});if(fresh&&role==="kuchnia")beep();}
   if(sig!==last||pollS!=="ok"){last=sig;orders=list;pollS="ok";render();}
- }).catch(function(){if(pollS!=="none"){dbState="none";pollS="none";render();}});
+ }).catch(function(e){var m=String(e&&e.message||e);if(pollS!=="none"||m!==errMsg){errMsg=m;dbState="none";pollS="none";render();}});
 }
 function itemsEl(o){var out=[];o.items.forEach(function(i){out.push(h("div",{cls:"ln"},i.qty+"× "+i.name));if(i.sos!==undefined)out.push(h("div",{cls:"sauce"},i.sos?"sosy: "+i.sos:"bez sosu"));});return out;}
 function header(t,sub){return h("div",{cls:"top"},h("div",null,h("h1",null,t),h("div",{cls:"tag"},sub||"")),h("button",{cls:"link",on:{click:function(){role=null;lsSet("role","");render();}}},"Zmień rolę"));}
-function banner(){if(dbState==="ok")return null;if(dbState==="loading")return h("div",{cls:"banner"},"Łączenie…");return h("div",{cls:"banner"},"Brak połączenia z internetem lub zły adres bazy. Zamówienia się nie przesyłają.");}
+function banner(){if(dbState==="ok")return null;if(dbState==="loading")return h("div",{cls:"banner"},"Łączenie…");return h("div",{cls:"banner"},"Brak połączenia z bazą. Adres: "+base+" · błąd: "+errMsg);}
 function viewSetup(){
  var inp=h("input",{type:"text",cls:"u",placeholder:"https://twoj-projekt-default-rtdb.firebaseio.com",value:base,autocapitalize:"off",autocorrect:"off"});
  return [h("div",{cls:"top"},h("h1",null,"Adres bazy danych")),
   h("p",{cls:"tag"},"Wklej adres Firebase Realtime Database (jednorazowo na tym telefonie)."),inp,
-  h("button",{cls:"send",on:{click:function(){var v=inp.value.trim().replace(/\/+$/,"");if(!/^https:\/\//.test(v)){alert("Adres musi zaczynać się od https://");return;}base=v;lsSet("dburl",v);editUrl=false;known=null;last="";pollS="";dbState="loading";render();poll();}}},"Zapisz")];
+  h("button",{cls:"send",on:{click:function(){var v;try{var u=new URL(inp.value.trim());if(u.protocol!=="https:")throw 1;v=u.origin;}catch(e){alert("Wklej cały adres bazy, zaczynający się od https://");return;}base=v;lsSet("dburl",v);editUrl=false;known=null;last="";pollS="";dbState="loading";render();poll();}}},"Zapisz")];
 }
 function viewRole(){
  return [h("div",{cls:"top"},h("h1",null,"Zamówienia")),h("p",{cls:"tag"},"Wybierz, do czego jest ten telefon:"),
@@ -200,6 +200,7 @@ function render(){
  app.textContent="";
  var v=(!base||editUrl)?viewSetup():!role?viewRole():role==="kuchnia"?viewKuchnia():viewKasa();
  v.forEach(function(e){if(e)app.appendChild(e)});
+ app.appendChild(h("div",{cls:"tag",style:"text-align:center;margin-top:24px"},"wersja 4"));
  if(keep){var i=app.querySelector("input");if(i)i.focus();}
  window.scrollTo(0,y);
 }
